@@ -1,0 +1,56 @@
+name: iPhone 项目 (Xcode)
+
+# Builds the iPhone project on a Mac runner to check it compiles, then
+# uploads it so you can open it in Xcode on a Mac and install it on your iPhone.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Capacitor
+        run: npm install
+
+      - name: Create iPhone project
+        run: npx cap add ios
+
+      - name: Permissions text and icon
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 浮图相机需要使用相机来拍照。" "$P"
+          /usr/libexec/PlistBuddy -c "Add :NSMotionUsageDescription string 浮图相机根据手机倾斜角度显示立体效果。" "$P"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 浮图相机需要把生成的图片保存到相册。" "$P"
+          ICON_DIR=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          for f in "$ICON_DIR"/*.png; do cp www/icons/icon-1024.png "$f"; done
+
+      - name: Sync web app
+        run: npx cap sync ios
+
+      - name: Check that it builds (simulator, unsigned)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+
+      - name: Package Xcode project
+        run: |
+          rm -rf ios/App/build
+          zip -qry futu-camera-ios.zip ios package.json capacitor.config.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: futu-camera-ios-xcode
+          path: futu-camera-ios.zip

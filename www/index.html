@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101113">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="浮图相机">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>浮图相机</title>
+<style>
+/* VOICE: playful camera tool; the chrome stays quiet so the photo leads
+   IDEA: an instant print whose chosen subject lifts off the paper
+   PICTURE: the live photo stage itself, AI outlines over found objects, then the object floating in 3D
+   COLOUR and TYPE: graphite or white chrome, one coral shutter accent; Noto Sans SC 900 title, system body
+   LAYOUT: title row, large stage, range chips, camera-style control deck, three short steps */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#101113);--ink:light-dark(#17181a,#f2f2f0);--mut:light-dark(#5d6066,#9a9da3);--card:light-dark(#fff,#1b1d20);--line:light-dark(#d9d9d5,#2e3135);--acc:#ff4f3f;--stg:light-dark(#e2e1dd,#060708)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:auto;padding:0 max(4vw,14px) calc(48px + env(safe-area-inset-bottom))}
+.top{max-width:980px;margin:auto;padding:calc(22px + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-left)) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+h1{font:900 clamp(30px,6vw,44px)/1.05 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;margin:0;letter-spacing:.02em}
+h1 i{font-style:normal;color:var(--acc)}
+.top p{margin:0;color:var(--mut);font-size:15px}
+#wrap{padding:26px 0 10px}
+#stage{position:relative;margin:auto;perspective:1000px;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:14px;background:var(--stg);cursor:crosshair;width:100%;height:300px}
+#stage.live{cursor:grab}
+#scene{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+#scene canvas,#la{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bgbox{position:absolute;inset:0;overflow:hidden;border-radius:14px;clip-path:inset(0 round 14px);transition:clip-path .6s cubic-bezier(.2,.8,.2,1)}
+#frm{position:absolute;inset:9%;background:#fff;border-radius:4px;box-shadow:0 14px 34px rgba(0,0,0,.35);opacity:0;transition:opacity .5s}
+#stage.frame #bgbox{clip-path:inset(calc(9% + 7px) round 2px)}
+#stage.frame #frm{opacity:1}
+#sh,#ob{will-change:transform}
+#la{z-index:5;pointer-events:none}
+.pill{position:absolute;z-index:6;background:rgba(10,10,12,.74);color:#fff;font-size:14px;padding:7px 14px;border-radius:99px;white-space:nowrap;pointer-events:none;transition:opacity .3s;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+#hint{left:50%;bottom:12px;transform:translateX(-50%)}
+#ai{left:10px;top:10px;display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 12px}
+#ai b{width:8px;height:8px;border-radius:50%;background:#ffd23f;flex:none}
+#ai.ok b{background:#3fd97a}#ai.err b{background:var(--acc)}
+#ai.work b{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#busy{position:absolute;inset:0;z-index:7;display:none;place-items:center;color:#fff;background:rgba(0,0,0,.35);border-radius:14px;font-size:15px}
+#busy.on{display:grid}
+.chips{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px;min-height:40px;flex-wrap:wrap}
+.chips span{color:var(--mut);font-size:14px}
+.chips button{font:inherit;font-size:14px;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips[hidden]{display:flex;visibility:hidden}
+.deck{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;margin:10px auto 0;max-width:520px}
+.deck>:first-child{justify-self:end}.deck>:last-child{justify-self:start}
+.btn{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.acc{background:var(--acc);color:#fff;border-color:var(--acc)}
+.shutter{width:76px;height:76px;border-radius:50%;border:4px solid var(--ink);background:none;padding:0;display:grid;place-items:center;cursor:pointer;margin:auto}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:14px;z-index:8;display:none;background:#000}
+#stage.camon #cam{display:block}
+#flip{position:absolute;right:10px;top:10px;z-index:9;width:44px;height:44px;border-radius:50%;border:0;background:rgba(10,10,12,.6);color:#fff;display:none;place-items:center;cursor:pointer}
+#stage.camon #flip{display:grid}
+#ai{z-index:9}#hint{z-index:9}
+.mrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.shutter span{width:58px;height:58px;border-radius:50%;background:var(--acc);transition:transform .15s}
+.shutter:active span{transform:scale(.88)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.cap{text-align:center;font-size:13px;color:var(--mut);margin-top:6px}
+.opts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 16px;margin:20px auto 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);max-width:720px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px}
+.seg button{font:inherit;font-size:15px;min-height:38px;padding:0 16px;border:0;border-radius:99px;background:none;color:var(--mut);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.rng{display:flex;align-items:center;gap:10px;font-size:15px;white-space:nowrap}
+input[type=range]{width:120px;accent-color:var(--acc);height:28px}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:34px}
+.how div{padding:16px 2px;border-top:2px solid var(--ink)}
+.how b{display:block;font-size:17px;margin-bottom:4px}
+.how p{margin:0;color:var(--mut);font-size:15px}
+.note{text-align:center;color:var(--mut);font-size:13px;margin:24px 0 0}
+#modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px}
+#modal[hidden]{display:none}
+.mbox{background:var(--card);border-radius:16px;padding:14px;max-width:min(640px,100%);text-align:center}
+.mbox img{max-width:100%;max-height:68vh;border-radius:10px;display:block;margin:auto;-webkit-touch-callout:default}
+.mbox p{margin:10px 0;color:var(--mut);font-size:15px}
+@media(max-width:600px){.how{grid-template-columns:1fr;gap:0}.deck{gap:10px}.btn{padding:0 14px}input[type=range]{width:100px}}
+@media(prefers-reduced-motion:reduce){#bgbox,#frm{transition:none}#ai.work b{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><h1>浮图<i>相机</i></h1><p>AI 找出照片里的东西，点一下或圈一下，它就浮起来。</p></header>
+<main>
+  <div id="wrap">
+    <div id="stage">
+      <div id="scene">
+        <div id="frm"></div>
+        <div id="bgbox"><canvas id="bg"></canvas></div>
+        <canvas id="sh"></canvas>
+        <canvas id="ob"></canvas>
+      </div>
+      <canvas id="la"></canvas>
+      <video id="cam" playsinline muted autoplay></video>
+      <button id="flip" aria-label="切换前后镜头"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
+      <div class="pill work" id="ai"><b></b><span>AI 准备中</span></div>
+      <div class="pill" id="hint">AI 模型加载中，请稍等</div>
+      <div id="busy">处理中…</div>
+    </div>
+  </div>
+
+  <div class="chips" id="chips" hidden>
+    <span>范围</span>
+    <button data-k="0">局部</button><button data-k="1">中等</button><button data-k="2">整个</button>
+  </div>
+
+  <div class="deck">
+    <label class="btn" tabindex="0" id="pickL">相册<input type="file" accept="image/*" id="fPick" hidden></label>
+    <div>
+      <button class="shutter" id="shoot" aria-label="拍照"><span></span></button>
+      <input type="file" accept="image/*" capture="environment" id="fCam" hidden>
+      <div class="cap" id="cap">打开相机</div>
+    </div>
+    <button class="btn" id="redo">重新选择</button>
+  </div>
+
+  <div class="opts">
+    <button class="btn acc" id="auto">AI 自动选</button>
+    <div class="seg" role="group" aria-label="效果">
+      <button data-m="lift" class="on">浮起</button><button data-m="frame">破框</button>
+    </div>
+    <label class="rng">浮起高度<input type="range" id="lift" min="0" max="100" value="60"></label>
+    <button class="btn pri" id="snap">生成图片</button>
+  </div>
+
+  <section class="how">
+    <div><b>AI 自动选</b><p>照片一打开，AI 会找出主角让它浮起来，其他认出的东西会用彩色标出。</p></div>
+    <div><b>点一下</b><p>点哪个东西，AI 就把它整个抠出来；用下面的「范围」切换只要局部还是整个。</p></div>
+    <div><b>圈一下</b><p>随手圈出你要的东西，AI 会判断你要的是哪个物体，沿着它本身的边缘抠，不是照着圈剪。</p></div>
+  </section>
+  <p class="note" id="note">示例图片由程序绘制。AI 在你的手机上运行，照片不会上传；第一次打开要下载 AI 模型，之后可以离线使用。</p>
+</main>
+
+<div id="modal" hidden>
+  <div class="mbox">
+    <img id="out" alt="生成的浮图照片">
+    <p>也可以长按图片保存</p>
+    <div class="mrow"><button class="btn pri" id="share">保存 / 分享</button><button class="btn" id="close">关闭</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),scene=$('#scene'),cBg=$('#bg'),cSh=$('#sh'),cOb=$('#ob'),cLa=$('#la'),hint=$('#hint'),busy=$('#busy'),aiEl=$('#ai'),chips=$('#chips');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COLORS=[[255,79,63],[0,196,176],[255,204,40],[150,120,255],[50,150,255],[100,210,90],[255,110,190],[255,150,50],[120,220,255],[230,230,230]];
+const S={W:0,H:0,src:null,sd:null,select:true,pts:[],down:null,drawing:false,dragging:false,has:false,mode:'lift',lift:.6,tx:0,ty:0,gx:0,gy:0,last:-9e9,popStart:0,sc:1,bb:null,blurSet:-1,tapC:null,tapK:0,picked:false,objCv:null,mainObj:null,fillTok:0,needInpaint:null};
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const CAM={stream:null,facing:'environment',on:false};
+const AI={ready:false,failed:false,enc:null,dec:null,emb:null,pos:null,s:1,rw:0,rh:0,vw:0,vh:0,gen:0,objs:[],q:Promise.resolve(),scanning:false};
+try{const p=JSON.parse(localStorage.getItem('futu')||'{}');if(p.mode)S.mode=p.mode;if(p.lift!=null)S.lift=p.lift}catch(e){}
+const save=()=>{try{localStorage.setItem('futu',JSON.stringify({mode:S.mode,lift:S.lift}))}catch(e){}};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const tick=()=>new Promise(r=>setTimeout(r,20));
+let hintT=0;
+function say(t,ms){hint.textContent=t;hint.style.opacity=1;clearTimeout(hintT);if(ms)hintT=setTimeout(()=>{hint.style.opacity=0},ms)}
+function aiSay(t,state){aiEl.querySelector('span').textContent=t;aiEl.className='pill '+(state||'')}
+
+/* ---------- image helpers ---------- */
+function boxBlur(src,W,H,r){
+  r=Math.round(r);if(r<1)return src.slice();
+  const tmp=new Float32Array(W*H),out=new Float32Array(W*H),n=2*r+1;
+  for(let y=0;y<H;y++){const o=y*W;let s=0;
+    for(let x=-r;x<=r;x++)s+=src[o+clamp(x,0,W-1)];
+    for(let x=0;x<W;x++){tmp[o+x]=s/n;s+=src[o+Math.min(W-1,x+r+1)]-src[o+Math.max(0,x-r)]}}
+  for(let x=0;x<W;x++){let s=0;
+    for(let y=-r;y<=r;y++)s+=tmp[clamp(y,0,H-1)*W+x];
+    for(let y=0;y<H;y++){out[y*W+x]=s/n;s+=tmp[Math.min(H-1,y+r+1)*W+x]-tmp[Math.max(0,y-r)*W+x]}}
+  return out;
+}
+function pushPull(sd,known,W,H){
+  const lv=[];let w=W,h=H,C=new Float32Array(w*h*3),K=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++){const k=known[i];K[i]=k;C[i*3]=sd[i*4]*k;C[i*3+1]=sd[i*4+1]*k;C[i*3+2]=sd[i*4+2]*k}
+  lv.push({C,K,w,h});
+  while(w>1||h>1){
+    const w2=Math.ceil(w/2),h2=Math.ceil(h/2),C2=new Float32Array(w2*h2*3),K2=new Float32Array(w2*h2);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,o=(y>>1)*w2+(x>>1);K2[o]+=K[i];C2[o*3]+=C[i*3];C2[o*3+1]+=C[i*3+1];C2[o*3+2]+=C[i*3+2]}
+    for(let o=0;o<w2*h2;o++){const k=K2[o];if(k>1){C2[o*3]/=k;C2[o*3+1]/=k;C2[o*3+2]/=k;K2[o]=1}}
+    w=w2;h=h2;C=C2;K=K2;lv.push({C,K,w,h});
+  }
+  const top=lv[lv.length-1];
+  if(top.K[0]>0){for(let c=0;c<3;c++)top.C[c]/=top.K[0]}else top.C.fill(128);top.K[0]=1;
+  for(let l=lv.length-2;l>=0;l--){
+    const f=lv[l],p=lv[l+1];
+    for(let y=0;y<f.h;y++)for(let x=0;x<f.w;x++){
+      const i=y*f.w+x,k=f.K[i];if(k>=1)continue;
+      const px=clamp((x+.5)/2-.5,0,p.w-1),py=clamp((y+.5)/2-.5,0,p.h-1);
+      const x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(p.w-1,x0+1),y1=Math.min(p.h-1,y0+1),fx=px-x0,fy=py-y0;
+      for(let c=0;c<3;c++){
+        const v=(p.C[(y0*p.w+x0)*3+c]*(1-fx)+p.C[(y0*p.w+x1)*3+c]*fx)*(1-fy)+(p.C[(y1*p.w+x0)*3+c]*(1-fx)+p.C[(y1*p.w+x1)*3+c]*fx)*fy;
+        f.C[i*3+c]+=(1-k)*v;
+      }
+      f.K[i]=1;
+    }
+  }
+  return lv[0].C;
+}
+
+/* ---------- AI: loading ---------- */
+function addScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script '+src));document.head.appendChild(s)})}
+async function gpuOK(){try{if(!navigator.gpu)return false;const a=await navigator.gpu.requestAdapter();return!!(a&&(a.features&&a.features.has('shader-f16')))}catch(e){return false}}
+const unpack=u8=>u8;
+async function fetchP(url,key,prog){
+  const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
+  if(!r.body){const b=new Uint8Array(await r.arrayBuffer());prog[key]=b.length;return b}
+  const rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;prog[key]=got;prog.f()}
+  const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out;
+}
+const BASE=new URL('./',location.href).href;
+async function loadAI(){
+  aiSay('准备 AI…','work');
+  AI.gpu=await gpuOK();
+  await addScript(BASE+(AI.gpu?'ort/ort.webgpu.min.js':'ort/ort.wasm.min.js'));
+  ort.env.wasm.numThreads=self.crossOriginIsolated?Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)):1;ort.env.wasm.wasmPaths={mjs:BASE+'ort/'+(AI.gpu?'ort-wasm-simd-threaded.jsep.js':'ort-wasm-simd-threaded.js'),wasm:BASE+'ort/'+(AI.gpu?'ort-wasm-simd-threaded.jsep.wasm':'ort-wasm-simd-threaded.wasm')};
+  const sz={w:AI.gpu?21872216:11210254,e:AI.gpu?12170657:8882165,d:4903810},tot=sz.w+sz.e+sz.d;
+  const prog={w:0,e:0,d:0,f(){const p=Math.min(99,Math.round((this.w+this.e+this.d)/tot*100));aiSay(`下载 AI 模型 ${p}%${AI.gpu?' · GPU 加速':''}`,'work')}};
+  prog.f();
+  const[wb,eb,db]=await Promise.all([
+    fetchP(BASE+(AI.gpu?'ort/ort-wasm-simd-threaded.jsep.wasm':'ort/ort-wasm-simd-threaded.wasm'),'w',prog),
+    fetchP(BASE+(AI.gpu?'models/enc16.onnx':'models/enc.onnx'),'e',prog),
+    fetchP(BASE+'models/dec.onnx','d',prog)]);
+  aiSay('启动 AI…','work');await tick();
+  ort.env.wasm.wasmBinary=wb.buffer;
+  AI.dec=await ort.InferenceSession.create(unpack(db),{executionProviders:['wasm']});
+  if(AI.gpu){try{AI.enc=await ort.InferenceSession.create(unpack(eb),{executionProviders:['webgpu']})}catch(e){console.warn('GPU encoder failed',e);await cpuEncoder()}}
+  else AI.enc=await ort.InferenceSession.create(unpack(eb),{executionProviders:['wasm']});
+  AI.ready=true;
+  loadInpaint();
+}
+async function cpuEncoder(){
+  AI.gpu=false;aiSay('改用 CPU 运行 AI…','work');
+  const b=await fetchP(BASE+'models/enc.onnx','e',{f(){}});
+  AI.enc=await ort.InferenceSession.create(unpack(b),{executionProviders:['wasm']});
+}
+async function loadInpaint(){
+  try{
+    const b=await fetchP(BASE+'models/inpaint.onnx','i',{f(){}});
+    AI.inp=await ort.InferenceSession.create(unpack(b),{executionProviders:['wasm']});
+    if(S.needInpaint)S.needInpaint();
+  }catch(e){console.warn('inpaint model failed',e)}
+}
+async function inpaint(known,tok){
+  S.needInpaint=null;
+  const{W,H}=S,N=W*H,sd=S.sd,img=new Uint8Array(3*N),m=new Uint8Array(N);
+  for(let i=0;i<N;i++){img[i]=sd[i*4];img[N+i]=sd[i*4+1];img[2*N+i]=sd[i*4+2];m[i]=known[i]?255:0}
+  aiSay('AI 正在补全背景…','work');await tick();
+  const t0=performance.now();
+  let r;try{r=await run(()=>AI.inp.run({image:new ort.Tensor('uint8',img,[1,3,H,W]),mask:new ort.Tensor('uint8',m,[1,1,H,W])}))}
+  catch(e){console.warn('inpaint failed',e);aiSay('AI 已就绪','ok');return}
+  console.info('[t] inpaint',Math.round(performance.now()-t0));
+  if(tok!==S.fillTok)return;
+  const o=r.result.data,ctx=cBg.getContext('2d'),id=ctx.getImageData(0,0,W,H);
+  for(let i=0;i<N;i++)if(!known[i]){id.data[i*4]=o[i];id.data[i*4+1]=o[N+i];id.data[i*4+2]=o[2*N+i]}
+  ctx.putImageData(id,0,0);aiSay('背景已补全','ok');
+}
+function run(fn){const p=AI.q.then(fn);AI.q=p.catch(()=>{});return p}
+
+/* ---------- AI: encoding + decoding ---------- */
+async function analyze(){
+  if(!AI.ready||!S.src)return;
+  const g=++AI.gen;AI.emb=null;AI.objs=[];S.objCv=null;S.mainObj=null;
+  aiSay('AI 正在看照片…','work');if(S.select&&!S.has)say('AI 正在识别照片里的东西…');
+  await tick();
+  const s=1024/Math.max(S.W,S.H),rw=Math.round(S.W*s),rh=Math.round(S.H*s);
+  const c=document.createElement('canvas');c.width=rw;c.height=rh;const cx=c.getContext('2d');cx.drawImage(S.src,0,0,rw,rh);
+  const d=cx.getImageData(0,0,rw,rh).data,P=1048576,px=new Float32Array(3*P),M=[.485,.456,.406],SD=[.229,.224,.225];
+  for(let y=0;y<rh;y++)for(let x=0;x<rw;x++){const i=(y*rw+x)*4,o=y*1024+x;
+    px[o]=(d[i]/255-M[0])/SD[0];px[P+o]=(d[i+1]/255-M[1])/SD[1];px[2*P+o]=(d[i+2]/255-M[2])/SD[2]}
+  const t0=performance.now(),feed=()=>({pixel_values:new ort.Tensor('float32',px,[1,3,1024,1024])});
+  let out;
+  try{out=await run(()=>AI.enc.run(feed()))}
+  catch(e){if(!AI.gpu)throw e;console.warn('GPU run failed',e);await cpuEncoder();out=await run(()=>AI.enc.run(feed()))}
+  if(AI.gpu){const ed=out.image_embeddings.data;let s=0,bad=false;for(let i=0;i<ed.length;i+=97){const v=ed[i];if(!Number.isFinite(v)){bad=true;break}s+=Math.abs(v)}
+    if(bad||s/(ed.length/97)<1e-3){console.warn('GPU output invalid, using CPU');await cpuEncoder();out=await run(()=>AI.enc.run(feed()))}}
+  console.info('[t] encode',Math.round(performance.now()-t0),AI.gpu?'gpu':'cpu');
+  if(g!==AI.gen)return;
+  Object.assign(AI,{emb:out.image_embeddings,pos:out.image_positional_embeddings,s,rw,rh,vw:Math.ceil(rw/4),vh:Math.ceil(rh/4)});
+  const pts=[];for(const fy of [.38,.52,.66])for(const fx of [.35,.5,.65])pts.push([fx*S.W,fy*S.H]);
+  const cands=await pointCands(pts);if(g!==AI.gen)return;
+  for(const c2 of cands)if(good(c2))nmsAdd(c2);
+  S.mainObj=pickMain(AI.objs);
+  AI.scanned=false;aiSay('AI 已就绪','ok');
+  if(S.mainObj&&!S.picked&&S.select){S.tapC=null;await floatLgs([S.mainObj.lg]);say('AI 选了主角 · 点「重新选择」可以换别的',3200)}
+  else if(S.select){say('点一下物体，或者把它圈出来');scan(g)}
+}
+async function scan(g){
+  if(AI.scanning||AI.scanned||!AI.emb)return;
+  AI.scanning=true;aiSay('AI 正在找其他物体…','work');
+  const n=6,all=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)all.push([(i+.5)/n*S.W,(j+.5)/n*S.H]);
+  for(let k=0;k<all.length;k+=6){
+    const cands=await pointCands(all.slice(k,k+6));if(g!==AI.gen){AI.scanning=false;return}
+    for(const c of cands)if(good(c))nmsAdd(c);
+    if(S.select){S.objCv=null;drawOverlay()}
+  }
+  AI.scanning=false;AI.scanned=true;
+  aiSay(`AI 找到 ${AI.objs.length} 个物体`,'ok');
+}
+async function pointCands(pts,labels){
+  const B=pts.length,N=pts[0].length===2&&typeof pts[0][0]==='number'?1:pts[0].length;
+  const P=new Float32Array(B*N*2),L=new BigInt64Array(B*N);
+  pts.forEach((p,b)=>{const arr=N===1?[p]:p;arr.forEach((q,j)=>{P[(b*N+j)*2]=q[0]*AI.s;P[(b*N+j)*2+1]=q[1]*AI.s;L[b*N+j]=BigInt(labels?labels[b][j]:1)})});
+  const r=await run(()=>AI.dec.run({input_points:new ort.Tensor('float32',P,[1,B,N,2]),input_labels:new ort.Tensor('int64',L,[1,B,N]),image_embeddings:AI.emb,image_positional_embeddings:AI.pos}));
+  const iou=r.iou_scores.data,m=r.pred_masks.data,out=[];
+  for(let b=0;b<B;b++)for(let k=0;k<3;k++){const lg=m.slice((b*3+k)*65536,(b*3+k+1)*65536);out.push(stats({lg,iou:iou[b*3+k],b,k}))}
+  return out;
+}
+function stats(c){
+  const{vw,vh}=AI;let n=0,hi=0,lo=0,sx=0,sy=0,ed=0;
+  for(let y=0;y<vh;y++)for(let x=0;x<vw;x++){const v=c.lg[y*256+x];if(v>0){n++;sx+=x;sy+=y;if(x<2||y<2||x>=vw-2||y>=vh-2)ed++}if(v>1)hi++;if(v>-1)lo++}
+  c.n=n;c.edge=ed/(4*(vw+vh));c.area=n/(vw*vh);c.stab=lo?hi/lo:0;c.cx=n?sx/n/vw:.5;c.cy=n?sy/n/vh:.5;c.score=c.iou*c.stab;return c;
+}
+const good=c=>c.iou>.8&&c.stab>.85&&c.area>.004&&c.area<.7;
+function maskIoU(a,b){const{vw,vh}=AI;let i=0,u=0;for(let y=0;y<vh;y++)for(let x=0;x<vw;x++){const p=a.lg[y*256+x]>0,q=b.lg[y*256+x]>0;if(p&&q)i++;if(p||q)u++}return u?i/u:0}
+function nmsAdd(c){
+  for(let i=0;i<AI.objs.length;i++){const o=AI.objs[i];if(maskIoU(o,c)>.6){if(c.score>o.score)AI.objs[i]=c;return}}
+  AI.objs.push(c);AI.objs.sort((a,b)=>b.score-a.score);if(AI.objs.length>10)AI.objs.length=10;
+}
+function pickMain(list){
+  let best=null,bs=-1;
+  for(const c of list){const cen=1-.9*Math.hypot(c.cx-.5,c.cy-.5),sc=c.score*Math.sqrt(c.area)*cen*(c.area>.45?.35:1)*(c.edge>.03?.1:c.edge>.005?.5:1);if(sc>bs){bs=sc;best=c}}
+  return best;
+}
+function sampleLg(lg,u,v){
+  u=clamp(u,0,255);v=clamp(v,0,255);const x0=Math.floor(u),y0=Math.floor(v),x1=Math.min(255,x0+1),y1=Math.min(255,y0+1),fx=u-x0,fy=v-y0;
+  return(lg[y0*256+x0]*(1-fx)+lg[y0*256+x1]*fx)*(1-fy)+(lg[y1*256+x0]*(1-fx)+lg[y1*256+x1]*fx)*fy;
+}
+function fullMask(lgs){
+  const{W,H}=S,k=AI.s/4,m=new Float32Array(W*H);
+  for(let y=0;y<H;y++){const v=(y+.5)*k-.5;for(let x=0;x<W;x++){const u=(x+.5)*k-.5;let best=-1e9;for(const lg of lgs){const s=sampleLg(lg,u,v);if(s>best)best=s}m[y*W+x]=best>0?1:0}}
+  return m;
+}
+
+/* ---------- selection ---------- */
+async function tapSelect(x,y){
+  if(!AI.emb){say(AI.failed?'AI 无法使用，请把东西圈出来':'AI 还在准备，请稍等一下',2200);return}
+  S.picked=true;busy.classList.add('on');
+  try{
+    const c=await pointCands([[x,y]]);
+    c.sort((a,b)=>a.n-b.n);
+    let k=0;for(let i=1;i<3;i++)if(c[i].iou>c[k].iou)k=i;
+    S.tapC=c;S.tapK=k;
+    await floatLgs([c[k].lg]);
+    say('选得不对？用下面的「范围」切换',2600);
+  }finally{busy.classList.remove('on')}
+}
+function rasterLasso(pts){
+  const c=document.createElement('canvas');c.width=256;c.height=256;const x=c.getContext('2d'),k=AI.s/4;
+  x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0]*k,p[1]*k):x.moveTo(p[0]*k,p[1]*k));x.closePath();x.fill();
+  const d=x.getImageData(0,0,256,256).data,L=new Uint8Array(65536);for(let i=0;i<65536;i++)L[i]=d[i*4+3]>127?1:0;return L;
+}
+async function lassoSelect(pts){
+  S.picked=true;busy.classList.add('on');
+  try{
+    if(!AI.emb){await colorLasso(pts);return}
+    const L=rasterLasso(pts),{vw,vh}=AI;let Ln=0;for(let y=0;y<vh;y++)for(let x=0;x<vw;x++)Ln+=L[y*256+x];
+    let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const p of pts){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}
+    const k=AI.s/4,inside=[];
+    for(let j=0;j<6;j++)for(let i=0;i<6;i++){const px=x0+(i+.5)/6*(x1-x0),py=y0+(j+.5)/6*(y1-y0);if(L[Math.round(py*k)*256+Math.round(px*k)])inside.push([px,py])}
+    let sx=0,sy=0;for(const p of pts){sx+=p[0];sy+=p[1]}const ce=[sx/pts.length,sy/pts.length];
+    if(L[Math.round(ce[1]*k)*256+Math.round(ce[0]*k)])inside.unshift(ce);
+    if(!inside.length||!Ln){await colorLasso(pts);return}
+    const cands=(await pointCands(inside.slice(0,16))).concat(AI.objs);
+    const fit=c=>{let inter=0;for(let y=0;y<vh;y++)for(let x=0;x<vw;x++)if(c.lg[y*256+x]>0&&L[y*256+x])inter++;
+      c.out=c.n?(c.n-inter)/c.n:1;c.fit=inter/(c.n+Ln-inter);c.rank=c.fit*(.6+.4*Math.min(1,c.iou))};
+    const ok=cands.filter(c=>c.n>0&&(fit(c),c.out<.25)).sort((a,b)=>b.rank-a.rank);
+    if(!ok.length||ok[0].fit<.12){await colorLasso(pts);say('AI 没认出明确的物体，已按圈选范围抠图',2600);return}
+    const U=new Uint8Array(65536);let Un=0,inter=0;const chosen=[ok[0]];
+    for(let i=0;i<65536;i++)if(ok[0].lg[i]>0&&(i&255)<vw&&(i>>8)<vh){U[i]=1;Un++;if(L[i])inter++}
+    let cur=inter/(Un+Ln-inter);
+    for(const c of ok.slice(1)){
+      if(c.out>.15||chosen.length>5)continue;
+      let addN=0,addI=0;for(let y=0;y<vh;y++)for(let x=0;x<vw;x++){const i=y*256+x;if(c.lg[i]>0&&!U[i]){addN++;if(L[i])addI++}}
+      const nf=(inter+addI)/(Un+addN+Ln-inter-addI);
+      if(nf>cur+.01){chosen.push(c);for(let y=0;y<vh;y++)for(let x=0;x<vw;x++){const i=y*256+x;if(c.lg[i]>0)U[i]=1}Un+=addN;inter+=addI;cur=nf}
+    }
+    S.tapC=null;
+    await floatLgs(chosen.map(c=>c.lg));
+    say(chosen.length>1?`AI 判断你要的是这 ${chosen.length} 个部分合起来`:'AI 判断你要的是这个',2600);
+  }finally{busy.classList.remove('on')}
+}
+async function colorLasso(pts){
+  const{W,H}=S,N=W*H,m=document.createElement('canvas');m.width=W;m.height=H;const mc=m.getContext('2d');
+  mc.beginPath();pts.forEach((p,i)=>i?mc.lineTo(p[0],p[1]):mc.moveTo(p[0],p[1]));mc.closePath();mc.fill();
+  const md=mc.getImageData(0,0,W,H).data,a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=md[i*4+3]>127?1:0;
+  S.tapC=null;await applyMask(a);
+}
+async function floatLgs(lgs){await tick();await applyMask(fullMask(lgs))}
+
+async function applyMask(mk){
+  await tick();
+  const{W,H}=S,N=W*H,sd=S.sd;
+  const al=boxBlur(boxBlur(mk,W,H,1),W,H,1);
+  const hole=boxBlur(al,W,H,Math.max(3,Math.round(Math.max(W,H)*.01))),known=new Float32Array(N);
+  for(let i=0;i<N;i++)known[i]=hole[i]<.02?1:0;
+  const fill=pushPull(sd,known,W,H);
+  const bgI=new ImageData(W,H),obI=new ImageData(W,H),shI=new ImageData(W,H);
+  let x0=W,y0=H,x1=0,y1=0;
+  for(let i=0;i<N;i++){
+    const j=i*4,k=known[i];
+    bgI.data[j]=k?sd[j]:fill[i*3];bgI.data[j+1]=k?sd[j+1]:fill[i*3+1];bgI.data[j+2]=k?sd[j+2]:fill[i*3+2];bgI.data[j+3]=255;
+    const A=Math.round(al[i]*255);
+    obI.data[j]=sd[j];obI.data[j+1]=sd[j+1];obI.data[j+2]=sd[j+2];obI.data[j+3]=A;shI.data[j+3]=A;
+    if(A>127){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  }
+  if(x1<=x0){say('没找到东西，再试一次',2000);startSelect();return}
+  cBg.getContext('2d').putImageData(bgI,0,0);cOb.getContext('2d').putImageData(obI,0,0);cSh.getContext('2d').putImageData(shI,0,0);
+  S.bb={x0,y0,x1,y1};
+  const ox=((x0+x1)/2/W*100).toFixed(1)+'%',oy=((y0+y1)/2/H*100).toFixed(1)+'%',sy=(y1/H*100).toFixed(1)+'%';
+  cOb.style.transformOrigin=ox+' '+oy;cSh.style.transformOrigin=ox+' '+sy;
+  S.select=false;S.has=true;S.pts=[];S.popStart=performance.now();S.last=-9e9;S.blurSet=-1;
+  stage.classList.add('live');applyMode();drawOverlay();showChips();
+  const tok=++S.fillTok,go=()=>inpaint(known,tok);
+  if(AI.inp)go();else S.needInpaint=go;
+  if(!S.tapC)say('拖动画面，从不同角度看',2400);
+}
+
+function showChips(){
+  chips.hidden=!(S.has&&S.tapC);
+  if(S.tapC)chips.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.k===S.tapK));
+}
+chips.querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{
+  if(!S.tapC)return;S.tapK=+b.dataset.k;showChips();busy.classList.add('on');
+  try{await floatLgs([S.tapC[S.tapK].lg])}finally{busy.classList.remove('on')}
+}));
+
+/* ---------- stage + overlay ---------- */
+function setSource(cv){
+  S.src=cv;S.W=cv.width;S.H=cv.height;S.sd=cv.getContext('2d').getImageData(0,0,S.W,S.H).data;S.picked=false;S.tapC=null;
+  for(const c of [cBg,cSh,cOb]){c.width=S.W;c.height=S.H}
+  AI.gen++;AI.emb=null;AI.objs=[];AI.scanned=false;S.objCv=null;S.mainObj=null;
+  layout();startSelect();
+  if(AI.ready)analyze();
+}
+function layout(){
+  const cam=CAM.on&&S.camW,W0=cam?S.camW:S.W,H0=cam?S.camH:S.H;if(!W0)return;
+  const aw=$('#wrap').clientWidth,mh=Math.max(260,Math.min(innerHeight*.6,680)),k=Math.min(aw/W0,mh/H0);
+  const w=Math.round(W0*k),h=Math.round(H0*k);
+  stage.style.width=w+'px';stage.style.height=h+'px';
+  if(cam)return;
+  S.sc=k;
+  const d=devicePixelRatio||1;cLa.width=Math.round(w*d);cLa.height=Math.round(h*d);
+  S.blurSet=-1;S.objCv=null;drawOverlay();
+}
+function startSelect(){
+  S.select=true;S.has=false;S.pts=[];S.drawing=false;S.tapC=null;S.fillTok++;S.needInpaint=null;
+  if(AI.emb&&!AI.scanned)scan(AI.gen);
+  cBg.getContext('2d').drawImage(S.src,0,0);
+  cSh.getContext('2d').clearRect(0,0,S.W,S.H);cOb.getContext('2d').clearRect(0,0,S.W,S.H);
+  for(const el of [scene,cBg,cSh,cOb])el.style.transform='';
+  stage.classList.remove('live');applyMode();showChips();drawOverlay();
+  say(AI.emb?'点一下物体，或者把它圈出来':(AI.failed?'把想浮起来的东西圈出来':'AI 正在识别照片里的东西…'));
+}
+function buildObjCv(){
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),c=document.createElement('canvas');c.width=w;c.height=h;
+  if(!AI.objs.length||!AI.emb)return c;
+  const img=new ImageData(w,h),idx=new Int8Array(w*h).fill(-1),k=AI.s/4,objs=AI.objs;
+  for(let y=0;y<h;y++){const v=((y+.5)/h*S.H)*k-.5;for(let x=0;x<w;x++){const u=((x+.5)/w*S.W)*k-.5;
+    for(let o=0;o<objs.length;o++)if(sampleLg(objs[o].lg,u,v)>0){idx[y*w+x]=o;break}}}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,o=idx[i];if(o<0)continue;
+    const e=(x>0&&idx[i-1]!==o)||(x<w-1&&idx[i+1]!==o)||(y>0&&idx[i-w]!==o)||(y<h-1&&idx[i+w]!==o);
+    const col=COLORS[o%COLORS.length],j=i*4;
+    if(e){img.data[j]=255;img.data[j+1]=255;img.data[j+2]=255;img.data[j+3]=240}
+    else{img.data[j]=col[0];img.data[j+1]=col[1];img.data[j+2]=col[2];img.data[j+3]=70}}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(idx[i]<0)continue;const e=img.data[i*4+3]===240;if(!e)continue;
+    for(const n of [i-1,i+1,i-w,i+w])if(n>=0&&n<w*h&&img.data[n*4+3]===70){const col=COLORS[idx[i]%COLORS.length];img.data[n*4]=col[0];img.data[n*4+1]=col[1];img.data[n*4+2]=col[2];img.data[n*4+3]=255}}
+  c.getContext('2d').putImageData(img,0,0);return c;
+}
+function drawOverlay(){
+  const c=cLa.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cLa.width,cLa.height);
+  if(!S.select)return;
+  if(AI.objs.length){if(!S.objCv)S.objCv=buildObjCv();c.imageSmoothingEnabled=true;c.drawImage(S.objCv,0,0,cLa.width,cLa.height)}
+  if(S.pts.length<2)return;
+  const d=cLa.width/Math.max(1,stage.clientWidth),k=S.sc*d;
+  c.beginPath();S.pts.forEach((p,i)=>i?c.lineTo(p[0]*k,p[1]*k):c.moveTo(p[0]*k,p[1]*k));
+  if(!S.drawing){c.closePath();c.fillStyle='rgba(255,79,63,.2)';c.fill()}
+  c.lineJoin='round';c.lineCap='round';c.setLineDash([]);c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=5*d;c.stroke();
+  c.setLineDash([8*d,6*d]);c.strokeStyle='#fff';c.lineWidth=2.5*d;c.stroke();
+}
+
+/* ---------- pointer ---------- */
+function pos(e){const r=stage.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
+function area(p){let s=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s/2)}
+function setTilt(e){const[u,v]=pos(e);S.gx=clamp((u-.5)*2,-1,1);S.gy=clamp((v-.5)*2,-1,1);S.last=performance.now()}
+/* tilt sensor: follows how the phone is held; drifts its zero point slowly so any holding angle works */
+const ORI={base:null,seen:false,asked:false,warned:false};
+addEventListener('deviceorientation',e=>{
+  if(e.beta==null||e.gamma==null)return;ORI.seen=true;
+  const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;let b=e.beta,g=e.gamma;
+  if(a===90){[b,g]=[-g,b]}else if(a===270||a===-90){[b,g]=[g,-b]}
+  if(!ORI.base)ORI.base={b,g};ORI.base.b+=(b-ORI.base.b)*.004;ORI.base.g+=(g-ORI.base.g)*.004;
+  if(S.dragging)return;
+  S.gx=clamp((g-ORI.base.g)/18,-1,1);S.gy=clamp((b-ORI.base.b)/18,-1,1);S.last=performance.now();
+});
+function askOri(){
+  if(ORI.asked)return;ORI.asked=true;
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}
+  if(matchMedia('(pointer:coarse)').matches)setTimeout(()=>{if(!ORI.seen&&!ORI.warned&&S.has){ORI.warned=true;say('这个预览页读不到手机倾斜，先用手指拖动来看',3600)}},2500);
+}
+stage.addEventListener('pointerdown',e=>{
+  askOri();
+  if(CAM.on||!S.W||busy.classList.contains('on'))return;
+  try{stage.setPointerCapture(e.pointerId)}catch(_){}
+  if(S.select){const[u,v]=pos(e);S.down={x:e.clientX,y:e.clientY,ix:u*S.W,iy:v*S.H};S.pts=[[u*S.W,v*S.H]];S.drawing=false}
+  else{S.dragging=true;setTilt(e)}
+});
+stage.addEventListener('pointermove',e=>{
+  if(S.select&&S.down){
+    if(!S.drawing&&Math.hypot(e.clientX-S.down.x,e.clientY-S.down.y)>10)S.drawing=true;
+    if(S.drawing){const[u,v]=pos(e),x=clamp(u,0,1)*S.W,y=clamp(v,0,1)*S.H,l=S.pts[S.pts.length-1];
+      if(Math.hypot(x-l[0],y-l[1])>2/S.sc){S.pts.push([x,y]);drawOverlay()}}
+  }else if(!S.select&&(S.dragging||e.pointerType==='mouse'))setTilt(e);
+});
+const up=e=>{
+  if(S.select&&S.down){
+    const d=S.down;S.down=null;
+    if(!S.drawing){S.pts=[];if(e.type==='pointerup')tapSelect(d.ix,d.iy)}
+    else{S.drawing=false;
+      if(S.pts.length>8&&area(S.pts)>S.W*S.H*.002){drawOverlay();lassoSelect(S.pts.slice())}
+      else{S.pts=[];drawOverlay();say('圈大一点，把整个东西围起来',1800)}}
+  }
+  S.dragging=false;
+};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+
+/* ---------- render loop ---------- */
+const easeBack=p=>{const c1=1.4,c3=c1+1;return 1+c3*Math.pow(p-1,3)+c1*Math.pow(p-1,2)};
+function frame(t){
+  if(S.has&&!S.select){
+    if(!S.dragging&&t-S.last>1800){S.gx=Math.sin(t/1100)*.7;S.gy=Math.sin(t/1700)*.45}
+    S.tx+=(S.gx-S.tx)*.08;S.ty+=(S.gy-S.ty)*.08;
+    const p=Math.min(1,(t-S.popStart)/750),L=S.lift*(reduce?1:easeBack(p)),u=stage.clientWidth/100;
+    scene.style.transform=`rotateY(${(S.tx*7).toFixed(2)}deg) rotateX(${(-S.ty*6).toFixed(2)}deg)`;
+    cBg.style.transform=`translate(${(-S.tx*1.2*u).toFixed(1)}px,${(-S.ty*u).toFixed(1)}px) scale(1.05)`;
+    cOb.style.transform=`translate(${(S.tx*3*u*L).toFixed(1)}px,${((S.ty*2.4-2.2)*u*L).toFixed(1)}px) scale(${(1+.07*L).toFixed(4)})`;
+    cSh.style.transform=`translate(${((S.tx+1.6)*u*L).toFixed(1)}px,${((S.ty*.8+2.4)*u*L).toFixed(1)}px) scale(${(1+.03*L).toFixed(4)})`;
+    cSh.style.opacity=(.15+.45*Math.max(0,L)).toFixed(3);
+    const b=Math.round(2+2.4*u*Math.max(0,L));if(b!==S.blurSet){cSh.style.filter=`blur(${b}px) brightness(0)`;S.blurSet=b}
+  }
+  requestAnimationFrame(frame);
+}
+function applyMode(){
+  stage.classList.toggle('frame',S.mode==='frame'&&!S.select);
+  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+}
+
+/* ---------- controls ---------- */
+function load(file){
+  if(!file)return;
+  const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{
+    const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');
+    cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);
+    cv.getContext('2d',{willReadFrequently:true}).drawImage(im,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(url);$('#note').textContent='AI 在你的手机上运行，照片不会上传。';
+    camStop();capEl.textContent='打开相机';setSource(cv);
+  };
+  im.onerror=()=>{URL.revokeObjectURL(url);say('这张图片打不开，换一张试试',2500)};
+  im.src=url;
+}
+$('#fPick').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
+$('#fCam').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
+const video=$('#cam'),capEl=$('#cap');
+async function camStart(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
+  try{
+    camStop();
+    CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:CAM.facing,width:{ideal:1920},height:{ideal:1440}},audio:false});
+    video.srcObject=CAM.stream;await video.play().catch(()=>{});
+    if(!video.videoWidth)await new Promise(r=>{video.onloadedmetadata=r;setTimeout(r,3000)});
+    S.camW=video.videoWidth||1280;S.camH=video.videoHeight||960;
+    CAM.on=true;stage.classList.add('camon');video.style.transform=CAM.facing==='user'?'scaleX(-1)':'';
+    layout();capEl.textContent='拍照';say('对准想拍的东西，按快门',2400);
+    return true;
+  }catch(e){console.warn('camera',e);CAM.on=false;stage.classList.remove('camon');return false}
+}
+function camStop(){
+  if(CAM.stream){CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null}
+  CAM.on=false;stage.classList.remove('camon');video.srcObject=null;
+}
+function capture(){
+  const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
+  const k=Math.min(1,1200/Math.max(vw,vh)),cv=document.createElement('canvas');cv.width=Math.round(vw*k);cv.height=Math.round(vh*k);
+  const c=cv.getContext('2d',{willReadFrequently:true});if(CAM.facing==='user'){c.translate(cv.width,0);c.scale(-1,1)}
+  c.drawImage(video,0,0,cv.width,cv.height);
+  camStop();capEl.textContent='再拍一张';$('#note').textContent='AI 在你的手机上运行，照片不会上传。';
+  setSource(cv);
+}
+$('#shoot').addEventListener('click',async()=>{
+  askOri();
+  if(CAM.on){capture();return}
+  if(!(await camStart()))$('#fCam').click();
+});
+$('#flip').addEventListener('click',()=>{CAM.facing=CAM.facing==='user'?'environment':'user';camStart()});
+async function blobB64(bl){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(bl)})}
+async function shareImg(){
+  const bl=S.lastBlob;if(!bl)return;
+  const name='futu-'+Date.now()+'.jpg',f=new File([bl],name,{type:'image/jpeg'}),Cap=window.Capacitor;
+  try{
+    const plug=n=>NATIVE?((Cap.Plugins&&Cap.Plugins[n])||(Cap.registerPlugin&&Cap.registerPlugin(n))):null,FS=plug('Filesystem'),SH=plug('Share');
+    if(FS&&SH){
+      const r=await FS.writeFile({path:name,data:await blobB64(bl),directory:'CACHE'});
+      await SH.share({title:'浮图相机',files:[r.uri]});return;
+    }
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'浮图相机'});return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  }catch(e){if(e&&e.name!=='AbortError'){console.warn(e);say('没能保存，请长按图片保存',2600)}}
+}
+$('#share').addEventListener('click',shareImg);
+for(const id of ['#pickL'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).querySelector('input').click()}});
+$('#redo').addEventListener('click',()=>{if(S.W)startSelect()});
+$('#auto').addEventListener('click',async()=>{
+  if(!AI.emb){say(AI.failed?'AI 无法使用':'AI 还在识别，请稍等',2000);return}
+  const m=pickMain(AI.objs)||S.mainObj;if(!m){say('AI 没找到明显的主角，试试点一下物体',2400);return}
+  S.picked=true;S.tapC=null;busy.classList.add('on');
+  try{await floatLgs([m.lg]);say('AI 选了主角',2000)}finally{busy.classList.remove('on')}
+});
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;save();applyMode()}));
+const lr=$('#lift');lr.value=Math.round(S.lift*100);lr.addEventListener('input',()=>{S.lift=lr.value/100;save()});
+
+function snap(){
+  if(!S.has){say('先选一个东西',1800);return}
+  const{W,H}=S,L=S.lift,u=W/100,inv=1/S.sc,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  c.fillStyle=getComputedStyle(stage).backgroundColor;c.fillRect(0,0,W,H);
+  if(S.mode==='frame'){
+    const ix=W*.09,iy=H*.09,b=7*inv;
+    c.save();c.shadowColor='rgba(0,0,0,.35)';c.shadowBlur=34*inv;c.shadowOffsetY=14*inv;c.fillStyle='#fff';c.fillRect(ix,iy,W-2*ix,H-2*iy);c.restore();
+    c.save();c.beginPath();c.rect(ix+b,iy+b,W-2*ix-2*b,H-2*iy-2*b);c.clip();c.drawImage(cBg,0,0);c.restore();
+  }else c.drawImage(cBg,0,0);
+  const bb=S.bb,cx=(bb.x0+bb.x1)/2,cy=(bb.y0+bb.y1)/2;
+  c.save();c.globalAlpha=.15+.45*L;
+  if('filter' in c)c.filter=`blur(${Math.round((2+2.4*(stage.clientWidth/100)*L)*inv)}px) brightness(0)`;
+  c.translate(cx+1.6*u*L,bb.y1+2.4*u*L);c.scale(1+.03*L,1+.03*L);c.translate(-cx,-bb.y1);c.drawImage(cSh,0,0);c.restore();
+  c.save();c.translate(cx,cy-2.2*u*L);c.scale(1+.07*L,1+.07*L);c.translate(-cx,-cy);c.drawImage(cOb,0,0);c.restore();
+  cv.toBlob(bl=>{if(!bl)return;S.lastBlob=bl;const o=$('#out');if(o.src)URL.revokeObjectURL(o.src);o.src=URL.createObjectURL(bl);$('#modal').hidden=false;$('#close').focus()},'image/jpeg',.92);
+}
+$('#snap').addEventListener('click',snap);
+$('#close').addEventListener('click',()=>{$('#modal').hidden=true});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').hidden=true});
+addEventListener('resize',layout);
+
+function sample(){
+  const W=1200,H=900,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});
+  let g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#2f5d62');g.addColorStop(1,'#5e8b7e');c.fillStyle=g;c.fillRect(0,0,W,H*.62);
+  c.fillStyle='rgba(255,240,200,.16)';c.beginPath();c.moveTo(760,0);c.lineTo(1060,0);c.lineTo(900,558);c.lineTo(640,558);c.fill();
+  g=c.createLinearGradient(0,H*.62,0,H);g.addColorStop(0,'#c99a6b');g.addColorStop(1,'#8a5a3b');c.fillStyle=g;c.fillRect(0,H*.62,W,H*.38);
+  c.strokeStyle='rgba(60,30,10,.16)';c.lineWidth=3;
+  for(let i=0;i<8;i++){const y=H*.66+i*40;c.beginPath();c.moveTo(0,y);c.bezierCurveTo(400,y+12,800,y-12,W,y);c.stroke()}
+  c.fillStyle='rgba(40,20,10,.35)';c.beginPath();c.ellipse(560,700,190,30,0,0,7);c.fill();
+  c.strokeStyle='#d9d3c8';c.lineWidth=34;c.beginPath();c.ellipse(700,525,85,95,0,-1.3,1.3);c.stroke();
+  g=c.createLinearGradient(380,0,720,0);g.addColorStop(0,'#e8e4dc');g.addColorStop(.45,'#ffffff');g.addColorStop(1,'#bdb6aa');
+  c.fillStyle=g;c.beginPath();c.moveTo(390,380);c.lineTo(710,380);c.lineTo(680,690);c.quadraticCurveTo(550,720,420,690);c.closePath();c.fill();
+  c.fillStyle='#ff4f3f';c.beginPath();c.moveTo(398,460);c.lineTo(702,460);c.lineTo(698,500);c.lineTo(402,500);c.fill();
+  c.fillStyle='#f6f3ee';c.beginPath();c.ellipse(550,380,160,30,0,0,7);c.fill();
+  c.fillStyle='#4a2c1a';c.beginPath();c.ellipse(550,384,142,22,0,0,7);c.fill();
+  g=c.createRadialGradient(930,640,10,950,660,110);g.addColorStop(0,'#fff27a');g.addColorStop(1,'#e2b100');
+  c.fillStyle=g;c.beginPath();c.ellipse(960,665,110,72,-.25,0,7);c.fill();
+  c.fillStyle='#3f7d4e';for(const[a,b,r]of [[180,560,60],[230,520,50],[140,520,48],[195,470,44]]){c.beginPath();c.arc(a,b,r,0,7);c.fill()}
+  c.fillStyle='#b5562e';c.beginPath();c.moveTo(120,580);c.lineTo(260,580);c.lineTo(240,690);c.lineTo(140,690);c.closePath();c.fill();
+  return cv;
+}
+
+async function setupSW(){
+  if(NATIVE||!('serviceWorker' in navigator)||!isSecureContext)return;
+  try{
+    await navigator.serviceWorker.register('sw.js');
+    if(!self.crossOriginIsolated&&!navigator.serviceWorker.controller){
+      await navigator.serviceWorker.ready;
+      let tried=false;try{tried=sessionStorage.getItem('coi')==='1';sessionStorage.setItem('coi','1')}catch(e){tried=true}
+      if(!tried){location.reload();return'reload'}
+    }
+  }catch(e){console.warn('service worker',e)}
+}
+setSource(sample());
+requestAnimationFrame(frame);
+setupSW().then(r=>{
+  if(r==='reload')return;
+  if(NATIVE||matchMedia('(display-mode: standalone)').matches||navigator.standalone)camStart();
+  loadAI().then(analyze).catch(err=>{
+    AI.failed=true;console.error(err);aiSay('AI 加载失败，可用圈选','err');
+    if(S.select&&!S.has)say('把想浮起来的东西圈出来');
+  });
+});
+}
+</script>
+</body>
+</html>

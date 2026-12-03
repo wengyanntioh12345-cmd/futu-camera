@@ -1,0 +1,20 @@
+{
+  "name": "futu-camera",
+  "version": "1.0.0",
+  "private": true,
+  "description": "浮图相机: AI 选出照片里的物体，让它浮起来",
+  "scripts": {
+    "android": "cap sync android && cap open android",
+    "ios": "cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "appId": "com.futucamera.app",
+  "appName": "浮图相机",
+  "webDir": "www",
+  "backgroundColor": "#101113",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}
