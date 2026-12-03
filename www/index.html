@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101113">
+<meta name="theme-color" content="#0b0b0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,86 +13,123 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>浮图相机</title>
 <style>
-/* VOICE: playful camera tool; the chrome stays quiet so the photo leads
-   IDEA: an instant print whose chosen subject lifts off the paper
-   PICTURE: the live photo stage itself, AI outlines over found objects, then the object floating in 3D
-   COLOUR and TYPE: graphite or white chrome, one coral shutter accent; Noto Sans SC 900 title, system body
-   LAYOUT: title row, large stage, range chips, camera-style control deck, three short steps */
-:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#101113);--ink:light-dark(#17181a,#f2f2f0);--mut:light-dark(#5d6066,#9a9da3);--card:light-dark(#fff,#1b1d20);--line:light-dark(#d9d9d5,#2e3135);--acc:#ff4f3f;--stg:light-dark(#e2e1dd,#060708)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
-main{max-width:980px;margin:auto;padding:0 max(4vw,14px) calc(48px + env(safe-area-inset-bottom))}
-.top{max-width:980px;margin:auto;padding:calc(22px + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-left)) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
-h1{font:900 clamp(30px,6vw,44px)/1.05 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;margin:0;letter-spacing:.02em}
-h1 i{font-style:normal;color:var(--acc)}
-.top p{margin:0;color:var(--mut);font-size:15px}
-#wrap{padding:26px 0 10px}
-#stage{position:relative;margin:auto;perspective:1000px;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:14px;background:var(--stg);cursor:crosshair;width:100%;height:300px}
+/* VOICE: a real camera app; black chrome, the photo is the only colour
+   IDEA: a phone camera whose shutter also lifts things out of the picture
+   PICTURE: full-height stage with the live viewfinder or the floating photo
+   COLOUR and TYPE: near-black, white text, one coral accent for AI and the shutter; system UI type
+   LAYOUT: thin top bar, stage fills the middle, tool chips, mode switch, shutter dock */
+:root{--bg:#0b0b0d;--panel:#17181b;--panel2:#222428;--ink:#f4f4f2;--mut:#9b9ea4;--line:#2c2e33;--acc:#ff4f3f;--acc2:#ff8a5c;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC","Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+.app{height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px 6px;min-height:54px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;letter-spacing:.01em;white-space:nowrap}
+.brand img{width:26px;height:26px;border-radius:7px}
+.ai{position:absolute;left:12px;top:12px;z-index:9;display:flex;align-items:center;gap:7px;font-size:12.5px;color:#fff;padding:6px 11px;border-radius:99px;background:rgba(0,0,0,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap;overflow:hidden;max-width:calc(100% - 80px);pointer-events:none}
+.ai span{overflow:hidden;text-overflow:ellipsis}
+.ai b{width:7px;height:7px;border-radius:50%;background:#ffd23f;flex:none}
+.ai.ok b{background:#3fd97a}.ai.err b{background:var(--acc)}
+.ai.work b{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.lang{display:flex;background:var(--panel);border-radius:99px;padding:3px;flex:none}
+.lang button{border:0;background:none;min-width:38px;height:30px;border-radius:99px;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer}
+.lang button.on{background:var(--ink);color:var(--bg)}
+.ibtn{width:36px;height:36px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;cursor:pointer;flex:none}
+
+/* stage */
+#wrap{flex:1;display:grid;place-items:center;padding:14px 16px;min-height:0;position:relative}
+#stage{position:relative;perspective:1000px;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:18px;background:#000;cursor:crosshair;width:100%;height:300px}
 #stage.live{cursor:grab}
 #scene{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
 #scene canvas,#la{position:absolute;inset:0;width:100%;height:100%;display:block}
-#bgbox{position:absolute;inset:0;overflow:hidden;border-radius:14px;clip-path:inset(0 round 14px);transition:clip-path .6s cubic-bezier(.2,.8,.2,1)}
-#frm{position:absolute;inset:9%;background:#fff;border-radius:4px;box-shadow:0 14px 34px rgba(0,0,0,.35);opacity:0;transition:opacity .5s}
+#bgbox{position:absolute;inset:0;overflow:hidden;border-radius:18px;clip-path:inset(0 round 18px);transition:clip-path .6s cubic-bezier(.2,.8,.2,1)}
+#frm{position:absolute;inset:9%;background:#fff;border-radius:4px;box-shadow:0 18px 40px rgba(0,0,0,.55);opacity:0;transition:opacity .5s}
+#stage.frame{background:#1d1e22}
 #stage.frame #bgbox{clip-path:inset(calc(9% + 7px) round 2px)}
 #stage.frame #frm{opacity:1}
 #sh,#ob{will-change:transform}
-#la{z-index:5;pointer-events:none}
-.pill{position:absolute;z-index:6;background:rgba(10,10,12,.74);color:#fff;font-size:14px;padding:7px 14px;border-radius:99px;white-space:nowrap;pointer-events:none;transition:opacity .3s;max-width:92%;overflow:hidden;text-overflow:ellipsis}
-#hint{left:50%;bottom:12px;transform:translateX(-50%)}
-#ai{left:10px;top:10px;display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 12px}
-#ai b{width:8px;height:8px;border-radius:50%;background:#ffd23f;flex:none}
-#ai.ok b{background:#3fd97a}#ai.err b{background:var(--acc)}
-#ai.work b{animation:pulse 1s infinite}
-@keyframes pulse{50%{opacity:.25}}
-#busy{position:absolute;inset:0;z-index:7;display:none;place-items:center;color:#fff;background:rgba(0,0,0,.35);border-radius:14px;font-size:15px}
-#busy.on{display:grid}
-.chips{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px;min-height:40px;flex-wrap:wrap}
-.chips span{color:var(--mut);font-size:14px}
-.chips button{font:inherit;font-size:14px;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chips[hidden]{display:flex;visibility:hidden}
-.deck{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;margin:10px auto 0;max-width:520px}
-.deck>:first-child{justify-self:end}.deck>:last-child{justify-self:start}
-.btn{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.btn:hover{border-color:var(--mut)}
-.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.btn.acc{background:var(--acc);color:#fff;border-color:var(--acc)}
-.shutter{width:76px;height:76px;border-radius:50%;border:4px solid var(--ink);background:none;padding:0;display:grid;place-items:center;cursor:pointer;margin:auto}
-#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:14px;z-index:8;display:none;background:#000}
+#la{z-index:5;pointer-events:none;border-radius:18px}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:18px;z-index:8;display:none;background:#000}
 #stage.camon #cam{display:block}
-#flip{position:absolute;right:10px;top:10px;z-index:9;width:44px;height:44px;border-radius:50%;border:0;background:rgba(10,10,12,.6);color:#fff;display:none;place-items:center;cursor:pointer}
+#flip{position:absolute;right:12px;top:12px;z-index:9;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:none;place-items:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #stage.camon #flip{display:grid}
-#ai{z-index:9}#hint{z-index:9}
-.mrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.shutter span{width:58px;height:58px;border-radius:50%;background:var(--acc);transition:transform .15s}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:9;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font-size:13.5px;padding:8px 14px;border-radius:99px;white-space:nowrap;pointer-events:none;transition:opacity .3s;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+#busy{position:absolute;inset:0;z-index:7;display:none;place-items:center;color:#fff;background:rgba(0,0,0,.35);border-radius:18px;font-size:14px}
+#busy.on{display:grid}
+#busy i{display:block;width:30px;height:30px;margin:0 auto 8px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* tools */
+.tools{display:flex;gap:8px;padding:2px 16px 10px;overflow-x:auto;scrollbar-width:none;justify-content:safe center}
+.tools::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:99px;border:0;background:var(--panel);color:var(--ink);font-size:14px;cursor:pointer;white-space:nowrap}
+.chip.acc{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:600}
+.chip svg{flex:none}
+.range{display:inline-flex;align-items:center;background:var(--panel);border-radius:99px;padding:3px;flex:none}
+.range[hidden]{display:none}
+.range span{font-size:12.5px;color:var(--mut);padding:0 8px 0 10px}
+.range button{border:0;background:none;height:32px;padding:0 11px;border-radius:99px;font-size:13.5px;color:var(--mut);cursor:pointer}
+.range button.on{background:var(--ink);color:var(--bg)}
+.lift{flex:none;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:99px;background:var(--panel);font-size:13.5px;color:var(--mut);white-space:nowrap}
+.lift input{width:84px;accent-color:var(--acc);height:24px}
+
+/* mode switch */
+.modes{display:flex;justify-content:center;gap:22px;padding:4px 0 6px}
+.modes button{border:0;background:none;font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--mut);cursor:pointer;padding:6px 2px;position:relative}
+.modes button.on{color:var(--acc2)}
+.modes button.on::after{content:"";position:absolute;left:50%;bottom:-1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--acc2)}
+
+/* dock */
+.dock{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:8px 28px 14px}
+.thumb{justify-self:start;width:52px;height:52px;border-radius:12px;background:var(--panel2);border:2px solid rgba(255,255,255,.18);display:grid;place-items:center;cursor:pointer;overflow:hidden;position:relative}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumb img:not([src]){display:none}
+.shutter{width:78px;height:78px;border-radius:50%;border:4px solid #fff;background:none;padding:4px;display:grid;place-items:center;cursor:pointer}
+.shutter span{width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .15s,background .2s;display:grid;place-items:center;color:var(--bg)}
+.shutter.idle span{background:var(--acc)}
 .shutter:active span{transform:scale(.88)}
-:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
-.cap{text-align:center;font-size:13px;color:var(--mut);margin-top:6px}
-.opts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 16px;margin:20px auto 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);max-width:720px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px}
-.seg button{font:inherit;font-size:15px;min-height:38px;padding:0 16px;border:0;border-radius:99px;background:none;color:var(--mut);cursor:pointer}
-.seg button.on{background:var(--ink);color:var(--bg)}
-.rng{display:flex;align-items:center;gap:10px;font-size:15px;white-space:nowrap}
-input[type=range]{width:120px;accent-color:var(--acc);height:28px}
-.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:34px}
-.how div{padding:16px 2px;border-top:2px solid var(--ink)}
-.how b{display:block;font-size:17px;margin-bottom:4px}
-.how p{margin:0;color:var(--mut);font-size:15px}
-.note{text-align:center;color:var(--mut);font-size:13px;margin:24px 0 0}
-#modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px}
-#modal[hidden]{display:none}
-.mbox{background:var(--card);border-radius:16px;padding:14px;max-width:min(640px,100%);text-align:center}
-.mbox img{max-width:100%;max-height:68vh;border-radius:10px;display:block;margin:auto;-webkit-touch-callout:default}
-.mbox p{margin:10px 0;color:var(--mut);font-size:15px}
-@media(max-width:600px){.how{grid-template-columns:1fr;gap:0}.deck{gap:10px}.btn{padding:0 14px}input[type=range]{width:100px}}
-@media(prefers-reduced-motion:reduce){#bgbox,#frm{transition:none}#ai.work b{animation:none}}
+.round{justify-self:end;width:52px;height:52px;border-radius:50%;border:0;background:var(--panel2);display:grid;place-items:center;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:3px}
+
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:grid;align-items:end;justify-items:center;padding:12px}
+.sheet[hidden]{display:none}
+.card{width:min(520px,100%);background:var(--panel);border-radius:22px;padding:20px 20px calc(18px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.card h2{margin:0 0 12px;font-size:19px}
+.tips{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:12px}
+.tips li{display:grid;grid-template-columns:38px 1fr;gap:12px;align-items:start}
+.tips i{width:38px;height:38px;border-radius:12px;background:var(--panel2);display:grid;place-items:center;font-style:normal;color:var(--acc2)}
+.tips b{display:block;font-size:15px}
+.tips p{margin:2px 0 0;color:var(--mut);font-size:13.5px}
+.small{color:var(--mut);font-size:12.5px;margin:0 0 14px}
+.wide{width:100%;height:48px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;cursor:pointer}
+.wide.ghost{background:var(--panel2);color:var(--ink)}
+.out img{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:14px;margin-bottom:10px;-webkit-touch-callout:default;background:#000}
+.out .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(min-width:720px){.tools,.dock{max-width:620px;width:100%;margin:0 auto}}
+@media(prefers-reduced-motion:reduce){#bgbox,#frm{transition:none}.ai.work b,#busy i{animation:none}.card{animation:none}}
 </style>
 </head>
 <body>
-<header class="top"><h1>浮图<i>相机</i></h1><p>AI 找出照片里的东西，点一下或圈一下，它就浮起来。</p></header>
-<main>
-  <div id="wrap">
+<div class="app">
+  <header class="bar">
+    <div class="brand"><img src="icons/icon-192.png" alt=""><span data-i18n="name">浮图相机</span></div>
+    <div style="flex:1"></div>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="zh">中</button><button data-lang="en">EN</button>
+    </div>
+    <button class="ibtn" id="helpBtn" data-i18n-label="helpTitle" aria-label="怎么玩">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <section id="wrap">
     <div id="stage">
       <div id="scene">
         <div id="frm"></div>
@@ -102,50 +139,60 @@ input[type=range]{width:120px;accent-color:var(--acc);height:28px}
       </div>
       <canvas id="la"></canvas>
       <video id="cam" playsinline muted autoplay></video>
-      <button id="flip" aria-label="切换前后镜头"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
-      <div class="pill work" id="ai"><b></b><span>AI 准备中</span></div>
-      <div class="pill" id="hint">AI 模型加载中，请稍等</div>
-      <div id="busy">处理中…</div>
+      <button id="flip" data-i18n-label="flip" aria-label="切换前后镜头"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
+      <div class="ai work" id="ai"><b></b><span></span></div>
+      <div id="hint"></div>
+      <div id="busy"><div><i></i><span data-i18n="busy">处理中…</span></div></div>
     </div>
-  </div>
-
-  <div class="chips" id="chips" hidden>
-    <span>范围</span>
-    <button data-k="0">局部</button><button data-k="1">中等</button><button data-k="2">整个</button>
-  </div>
-
-  <div class="deck">
-    <label class="btn" tabindex="0" id="pickL">相册<input type="file" accept="image/*" id="fPick" hidden></label>
-    <div>
-      <button class="shutter" id="shoot" aria-label="拍照"><span></span></button>
-      <input type="file" accept="image/*" capture="environment" id="fCam" hidden>
-      <div class="cap" id="cap">打开相机</div>
-    </div>
-    <button class="btn" id="redo">重新选择</button>
-  </div>
-
-  <div class="opts">
-    <button class="btn acc" id="auto">AI 自动选</button>
-    <div class="seg" role="group" aria-label="效果">
-      <button data-m="lift" class="on">浮起</button><button data-m="frame">破框</button>
-    </div>
-    <label class="rng">浮起高度<input type="range" id="lift" min="0" max="100" value="60"></label>
-    <button class="btn pri" id="snap">生成图片</button>
-  </div>
-
-  <section class="how">
-    <div><b>AI 自动选</b><p>照片一打开，AI 会找出主角让它浮起来，其他认出的东西会用彩色标出。</p></div>
-    <div><b>点一下</b><p>点哪个东西，AI 就把它整个抠出来；用下面的「范围」切换只要局部还是整个。</p></div>
-    <div><b>圈一下</b><p>随手圈出你要的东西，AI 会判断你要的是哪个物体，沿着它本身的边缘抠，不是照着圈剪。</p></div>
   </section>
-  <p class="note" id="note">示例图片由程序绘制。AI 在你的手机上运行，照片不会上传；第一次打开要下载 AI 模型，之后可以离线使用。</p>
-</main>
 
-<div id="modal" hidden>
-  <div class="mbox">
-    <img id="out" alt="生成的浮图照片">
-    <p>也可以长按图片保存</p>
-    <div class="mrow"><button class="btn pri" id="share">保存 / 分享</button><button class="btn" id="close">关闭</button></div>
+  <div class="tools">
+    <button class="chip acc" id="auto"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><span data-i18n="auto">AI 自动选</span></button>
+    <button class="chip" id="redo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg><span data-i18n="redo">重新选择</span></button>
+    <div class="range" id="chips" hidden>
+      <span data-i18n="range">范围</span>
+      <button data-k="0" data-i18n="part">局部</button><button data-k="1" data-i18n="mid">中等</button><button data-k="2" data-i18n="whole">整个</button>
+    </div>
+    <label class="lift"><span data-i18n="height">高度</span><input type="range" id="lift" min="0" max="100" value="60"></label>
+  </div>
+
+  <div class="modes" role="group">
+    <button data-m="lift" class="on" data-i18n="lift">浮起</button>
+    <button data-m="frame" data-i18n="frame">破框</button>
+  </div>
+
+  <footer class="dock">
+    <label class="thumb" tabindex="0" id="pickL" data-i18n-label="gallery" aria-label="相册">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>
+      <img id="thumbImg" alt="">
+      <input type="file" accept="image/*" id="fPick" hidden>
+    </label>
+    <button class="shutter idle" id="shoot" aria-label="打开相机"><span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></span></button>
+    <input type="file" accept="image/*" capture="environment" id="fCam" hidden>
+    <span class="sr" id="cap"></span>
+    <button class="round" id="snap" data-i18n-label="save" aria-label="保存 / 分享"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button>
+  </footer>
+</div>
+
+<div class="sheet" id="help" hidden>
+  <div class="card">
+    <h2 data-i18n="helpTitle">怎么玩</h2>
+    <ul class="tips">
+      <li><i><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/></svg></i><div><b data-i18n="h1t">AI 自动选</b><p data-i18n="h1">照片一打开，AI 会找出主角让它浮起来。</p></div></li>
+      <li><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" opacity=".4"/></svg></i><div><b data-i18n="h2t">点一下</b><p data-i18n="h2">点任何东西，AI 把它整个抠出来；用「范围」切换局部或整个。</p></div></li>
+      <li><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg></i><div><b data-i18n="h3t">圈一下</b><p data-i18n="h3">随手圈出来，AI 判断你要的是哪个物体，沿着它本身的边缘抠。</p></div></li>
+      <li><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-15 12 12)"/></svg></i><div><b data-i18n="h4t">倾斜看立体</b><p data-i18n="h4">倾斜手机或拖动画面，从不同角度看立体效果。</p></div></li>
+    </ul>
+    <p class="small" data-i18n="privacy">AI 在你的手机上运行，照片不会上传。</p>
+    <button class="wide" id="helpOk" data-i18n="gotIt">知道了</button>
+  </div>
+</div>
+
+<div class="sheet" id="modal" hidden>
+  <div class="card out">
+    <img id="out" alt="">
+    <p class="small" data-i18n="longpress">也可以长按图片保存</p>
+    <div class="row"><button class="wide ghost" id="close" data-i18n="close">关闭</button><button class="wide" id="share" data-i18n="save">保存 / 分享</button></div>
   </div>
 </div>
 
@@ -153,6 +200,46 @@ input[type=range]{width:120px;accent-color:var(--acc);height:28px}
 {
 const $=s=>document.querySelector(s);
 const stage=$('#stage'),scene=$('#scene'),cBg=$('#bg'),cSh=$('#sh'),cOb=$('#ob'),cLa=$('#la'),hint=$('#hint'),busy=$('#busy'),aiEl=$('#ai'),chips=$('#chips');
+
+const DICT={
+zh:{name:'浮图相机',auto:'AI 自动选',redo:'重新选择',range:'范围',part:'局部',mid:'中等',whole:'整个',height:'高度',lift:'浮起',frame:'破框',
+gallery:'相册',openCam:'打开相机',shoot:'拍照',again:'再拍一张',save:'保存 / 分享',close:'关闭',longpress:'也可以长按图片保存',flip:'切换前后镜头',busy:'处理中…',
+helpTitle:'怎么玩',h1t:'AI 自动选',h1:'照片一打开，AI 会找出主角让它浮起来。',h2t:'点一下',h2:'点任何东西，AI 把它整个抠出来；用「范围」切换局部或整个。',
+h3t:'圈一下',h3:'随手圈出来，AI 判断你要的是哪个物体，沿着它本身的边缘抠。',h4t:'倾斜看立体',h4:'倾斜手机或拖动画面，从不同角度看立体效果。',
+privacy:'AI 在你的手机上运行，照片不会上传。',gotIt:'知道了',
+aiPrep:'准备 AI…',aiDl:'下载 AI 模型 {p}%',gpu:' · GPU 加速',aiStart:'启动 AI…',aiCpu:'改用 CPU 运行 AI…',aiFill:'AI 正在补全背景…',aiReady:'AI 已就绪',aiFilled:'背景已补全',
+aiLooking:'AI 正在识别照片里的东西…',pickedMain:'AI 选了主角 · 点「重新选择」可以换别的',tapOrCircle:'点一下物体，或者把它圈出来',aiScanning:'AI 正在找其他物体…',aiFound:'AI 找到 {n} 个物体',
+aiNoUse:'AI 无法使用，请把东西圈出来',aiWait:'AI 还在准备，请稍等一下',wrongRange:'选得不对？用下面的「范围」切换',lassoFallback:'AI 没认出明确的物体，已按圈选范围抠图',
+lassoMulti:'AI 判断你要的是这 {n} 个部分合起来',lassoOne:'AI 判断你要的是这个',notFound:'没找到东西，再试一次',drag:'拖动画面，从不同角度看',circleIt:'把想浮起来的东西圈出来',
+noTilt:'读不到手机倾斜，先用手指拖动来看',bigger:'圈大一点，把整个东西围起来',badImg:'这张图片打不开，换一张试试',aim:'对准想拍的东西，按快门',saveFail:'没能保存，请长按图片保存',
+aiNoUseShort:'AI 无法使用',aiStill:'AI 还在识别，请稍等',noMain:'AI 没找到明显的主角，试试点一下物体',pickedShort:'AI 选了主角',pickFirst:'先选一个东西',aiFail:'AI 加载失败，可用圈选'},
+en:{name:'Float Cam',auto:'AI pick',redo:'Reselect',range:'Range',part:'Part',mid:'Medium',whole:'Whole',height:'Lift',lift:'FLOAT',frame:'POP-OUT',
+gallery:'Photos',openCam:'Open camera',shoot:'Take photo',again:'Take another',save:'Save / Share',close:'Close',longpress:'You can also long-press the image to save it',flip:'Switch camera',busy:'Working…',
+helpTitle:'How it works',h1t:'AI pick',h1:'When a photo opens, AI finds the main subject and lifts it out.',h2t:'Tap',h2:'Tap anything and AI cuts out the whole object. Use Range to choose part or whole.',
+h3t:'Circle',h3:'Loosely circle something. AI works out which object you mean and follows its real edges.',h4t:'Tilt for 3D',h4:'Tilt your phone or drag the picture to see it from different angles.',
+privacy:'AI runs on your phone. Your photos are never uploaded.',gotIt:'Got it',
+aiPrep:'Preparing AI…',aiDl:'Downloading AI {p}%',gpu:' · GPU',aiStart:'Starting AI…',aiCpu:'Switching AI to CPU…',aiFill:'AI is filling the background…',aiReady:'AI ready',aiFilled:'Background filled',
+aiLooking:'AI is looking at the photo…',pickedMain:'AI picked the subject · tap Reselect to choose another',tapOrCircle:'Tap an object, or circle it',aiScanning:'AI is finding other objects…',aiFound:'AI found {n} objects',
+aiNoUse:'AI unavailable. Circle the object instead',aiWait:'AI is still getting ready',wrongRange:'Not quite? Change the Range below',lassoFallback:'No clear object found, so it follows your circle',
+lassoMulti:'AI joined {n} parts it thinks you meant',lassoOne:'AI thinks you meant this',notFound:'Nothing found. Try again',drag:'Drag to see it from other angles',circleIt:'Circle what you want to float',
+noTilt:'Can\'t read phone tilt here. Drag instead',bigger:'Draw a bigger circle around the whole thing',badImg:'Couldn\'t open that image. Try another',aim:'Aim and press the shutter',saveFail:'Couldn\'t save. Long-press the image instead',
+aiNoUseShort:'AI unavailable',aiStill:'AI is still working',noMain:'No clear subject found. Try tapping one',pickedShort:'AI picked the subject',pickFirst:'Pick something first',aiFail:'AI failed to load. Circling still works'}};
+let LANG='zh';
+try{LANG=localStorage.getItem('futu-lang')||((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en')}catch(e){LANG=(navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en'}
+if(!DICT[LANG])LANG='en';
+const t=(k,v)=>{let s=(DICT[LANG][k]??DICT.zh[k]??k);if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
+const MSG={hint:null,ai:null};
+function applyLang(){
+  document.documentElement.lang=LANG==='zh'?'zh':'en';document.title=t('name');
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n)});
+  document.querySelectorAll('[data-i18n-label]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.i18nLabel)));
+  document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===LANG));
+  if(MSG.hint)hint.textContent=t(MSG.hint.k,MSG.hint.v);
+  if(MSG.ai)aiEl.querySelector('span').textContent=t(MSG.ai.k,MSG.ai.v)+(MSG.ai.gpu?t('gpu'):'');
+  setShutter(SHUT);
+}
+let SHUT='openCam';
+function setShutter(k){SHUT=k;const b=$('#shoot');b.setAttribute('aria-label',t(k));b.classList.toggle('idle',k!=='shoot');$('#cap').textContent=t(k)}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLORS=[[255,79,63],[0,196,176],[255,204,40],[150,120,255],[50,150,255],[100,210,90],[255,110,190],[255,150,50],[120,220,255],[230,230,230]];
 const S={W:0,H:0,src:null,sd:null,select:true,pts:[],down:null,drawing:false,dragging:false,has:false,mode:'lift',lift:.6,tx:0,ty:0,gx:0,gy:0,last:-9e9,popStart:0,sc:1,bb:null,blurSet:-1,tapC:null,tapK:0,picked:false,objCv:null,mainObj:null,fillTok:0,needInpaint:null};
@@ -164,8 +251,8 @@ const save=()=>{try{localStorage.setItem('futu',JSON.stringify({mode:S.mode,lift
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const tick=()=>new Promise(r=>setTimeout(r,20));
 let hintT=0;
-function say(t,ms){hint.textContent=t;hint.style.opacity=1;clearTimeout(hintT);if(ms)hintT=setTimeout(()=>{hint.style.opacity=0},ms)}
-function aiSay(t,state){aiEl.querySelector('span').textContent=t;aiEl.className='pill '+(state||'')}
+function say(k,ms,v){MSG.hint={k,v};hint.textContent=t(k,v);hint.style.opacity=1;clearTimeout(hintT);if(ms)hintT=setTimeout(()=>{hint.style.opacity=0},ms)}
+function aiSay(k,state,v,gpu){MSG.ai={k,v,gpu};aiEl.querySelector('span').textContent=t(k,v)+(gpu?t('gpu'):'');aiEl.className='ai '+(state||'')}
 
 /* ---------- image helpers ---------- */
 function boxBlur(src,W,H,r){
@@ -220,18 +307,18 @@ async function fetchP(url,key,prog){
 }
 const BASE=new URL('./',location.href).href;
 async function loadAI(){
-  aiSay('准备 AI…','work');
+  aiSay('aiPrep','work');
   AI.gpu=await gpuOK();
   await addScript(BASE+(AI.gpu?'ort/ort.webgpu.min.js':'ort/ort.wasm.min.js'));
   ort.env.wasm.numThreads=self.crossOriginIsolated?Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)):1;ort.env.wasm.wasmPaths={mjs:BASE+'ort/'+(AI.gpu?'ort-wasm-simd-threaded.jsep.js':'ort-wasm-simd-threaded.js'),wasm:BASE+'ort/'+(AI.gpu?'ort-wasm-simd-threaded.jsep.wasm':'ort-wasm-simd-threaded.wasm')};
   const sz={w:AI.gpu?21872216:11210254,e:AI.gpu?12170657:8882165,d:4903810},tot=sz.w+sz.e+sz.d;
-  const prog={w:0,e:0,d:0,f(){const p=Math.min(99,Math.round((this.w+this.e+this.d)/tot*100));aiSay(`下载 AI 模型 ${p}%${AI.gpu?' · GPU 加速':''}`,'work')}};
+  const prog={w:0,e:0,d:0,f(){const p=Math.min(99,Math.round((this.w+this.e+this.d)/tot*100));aiSay('aiDl','work',{p},AI.gpu)}};
   prog.f();
   const[wb,eb,db]=await Promise.all([
     fetchP(BASE+(AI.gpu?'ort/ort-wasm-simd-threaded.jsep.wasm':'ort/ort-wasm-simd-threaded.wasm'),'w',prog),
     fetchP(BASE+(AI.gpu?'models/enc16.onnx':'models/enc.onnx'),'e',prog),
     fetchP(BASE+'models/dec.onnx','d',prog)]);
-  aiSay('启动 AI…','work');await tick();
+  aiSay('aiStart','work');await tick();
   ort.env.wasm.wasmBinary=wb.buffer;
   AI.dec=await ort.InferenceSession.create(unpack(db),{executionProviders:['wasm']});
   if(AI.gpu){try{AI.enc=await ort.InferenceSession.create(unpack(eb),{executionProviders:['webgpu']})}catch(e){console.warn('GPU encoder failed',e);await cpuEncoder()}}
@@ -240,7 +327,7 @@ async function loadAI(){
   loadInpaint();
 }
 async function cpuEncoder(){
-  AI.gpu=false;aiSay('改用 CPU 运行 AI…','work');
+  AI.gpu=false;aiSay('aiCpu','work');
   const b=await fetchP(BASE+'models/enc.onnx','e',{f(){}});
   AI.enc=await ort.InferenceSession.create(unpack(b),{executionProviders:['wasm']});
 }
@@ -255,15 +342,15 @@ async function inpaint(known,tok){
   S.needInpaint=null;
   const{W,H}=S,N=W*H,sd=S.sd,img=new Uint8Array(3*N),m=new Uint8Array(N);
   for(let i=0;i<N;i++){img[i]=sd[i*4];img[N+i]=sd[i*4+1];img[2*N+i]=sd[i*4+2];m[i]=known[i]?255:0}
-  aiSay('AI 正在补全背景…','work');await tick();
+  aiSay('aiFill','work');await tick();
   const t0=performance.now();
   let r;try{r=await run(()=>AI.inp.run({image:new ort.Tensor('uint8',img,[1,3,H,W]),mask:new ort.Tensor('uint8',m,[1,1,H,W])}))}
-  catch(e){console.warn('inpaint failed',e);aiSay('AI 已就绪','ok');return}
+  catch(e){console.warn('inpaint failed',e);aiSay('aiReady','ok');return}
   console.info('[t] inpaint',Math.round(performance.now()-t0));
   if(tok!==S.fillTok)return;
   const o=r.result.data,ctx=cBg.getContext('2d'),id=ctx.getImageData(0,0,W,H);
   for(let i=0;i<N;i++)if(!known[i]){id.data[i*4]=o[i];id.data[i*4+1]=o[N+i];id.data[i*4+2]=o[2*N+i]}
-  ctx.putImageData(id,0,0);aiSay('背景已补全','ok');
+  ctx.putImageData(id,0,0);aiSay('aiFilled','ok');
 }
 function run(fn){const p=AI.q.then(fn);AI.q=p.catch(()=>{});return p}
 
@@ -271,7 +358,7 @@ function run(fn){const p=AI.q.then(fn);AI.q=p.catch(()=>{});return p}
 async function analyze(){
   if(!AI.ready||!S.src)return;
   const g=++AI.gen;AI.emb=null;AI.objs=[];S.objCv=null;S.mainObj=null;
-  aiSay('AI 正在看照片…','work');if(S.select&&!S.has)say('AI 正在识别照片里的东西…');
+  aiSay('aiLooking','work');if(S.select&&!S.has)say('aiLooking');
   await tick();
   const s=1024/Math.max(S.W,S.H),rw=Math.round(S.W*s),rh=Math.round(S.H*s);
   const c=document.createElement('canvas');c.width=rw;c.height=rh;const cx=c.getContext('2d');cx.drawImage(S.src,0,0,rw,rh);
@@ -291,13 +378,13 @@ async function analyze(){
   const cands=await pointCands(pts);if(g!==AI.gen)return;
   for(const c2 of cands)if(good(c2))nmsAdd(c2);
   S.mainObj=pickMain(AI.objs);
-  AI.scanned=false;aiSay('AI 已就绪','ok');
-  if(S.mainObj&&!S.picked&&S.select){S.tapC=null;await floatLgs([S.mainObj.lg]);say('AI 选了主角 · 点「重新选择」可以换别的',3200)}
-  else if(S.select){say('点一下物体，或者把它圈出来');scan(g)}
+  AI.scanned=false;aiSay('aiReady','ok');
+  if(S.mainObj&&!S.picked&&S.select){S.tapC=null;await floatLgs([S.mainObj.lg]);say('pickedMain',3200)}
+  else if(S.select){say('tapOrCircle');scan(g)}
 }
 async function scan(g){
   if(AI.scanning||AI.scanned||!AI.emb)return;
-  AI.scanning=true;aiSay('AI 正在找其他物体…','work');
+  AI.scanning=true;aiSay('aiScanning','work');
   const n=6,all=[];for(let j=0;j<n;j++)for(let i=0;i<n;i++)all.push([(i+.5)/n*S.W,(j+.5)/n*S.H]);
   for(let k=0;k<all.length;k+=6){
     const cands=await pointCands(all.slice(k,k+6));if(g!==AI.gen){AI.scanning=false;return}
@@ -305,7 +392,7 @@ async function scan(g){
     if(S.select){S.objCv=null;drawOverlay()}
   }
   AI.scanning=false;AI.scanned=true;
-  aiSay(`AI 找到 ${AI.objs.length} 个物体`,'ok');
+  aiSay('aiFound','ok',{n:AI.objs.length});
 }
 async function pointCands(pts,labels){
   const B=pts.length,N=pts[0].length===2&&typeof pts[0][0]==='number'?1:pts[0].length;
@@ -344,7 +431,7 @@ function fullMask(lgs){
 
 /* ---------- selection ---------- */
 async function tapSelect(x,y){
-  if(!AI.emb){say(AI.failed?'AI 无法使用，请把东西圈出来':'AI 还在准备，请稍等一下',2200);return}
+  if(!AI.emb){say(AI.failed?'aiNoUse':'aiWait',2200);return}
   S.picked=true;busy.classList.add('on');
   try{
     const c=await pointCands([[x,y]]);
@@ -352,7 +439,7 @@ async function tapSelect(x,y){
     let k=0;for(let i=1;i<3;i++)if(c[i].iou>c[k].iou)k=i;
     S.tapC=c;S.tapK=k;
     await floatLgs([c[k].lg]);
-    say('选得不对？用下面的「范围」切换',2600);
+    say('wrongRange',2600);
   }finally{busy.classList.remove('on')}
 }
 function rasterLasso(pts){
@@ -375,7 +462,7 @@ async function lassoSelect(pts){
     const fit=c=>{let inter=0;for(let y=0;y<vh;y++)for(let x=0;x<vw;x++)if(c.lg[y*256+x]>0&&L[y*256+x])inter++;
       c.out=c.n?(c.n-inter)/c.n:1;c.fit=inter/(c.n+Ln-inter);c.rank=c.fit*(.6+.4*Math.min(1,c.iou))};
     const ok=cands.filter(c=>c.n>0&&(fit(c),c.out<.25)).sort((a,b)=>b.rank-a.rank);
-    if(!ok.length||ok[0].fit<.12){await colorLasso(pts);say('AI 没认出明确的物体，已按圈选范围抠图',2600);return}
+    if(!ok.length||ok[0].fit<.12){await colorLasso(pts);say('lassoFallback',2600);return}
     const U=new Uint8Array(65536);let Un=0,inter=0;const chosen=[ok[0]];
     for(let i=0;i<65536;i++)if(ok[0].lg[i]>0&&(i&255)<vw&&(i>>8)<vh){U[i]=1;Un++;if(L[i])inter++}
     let cur=inter/(Un+Ln-inter);
@@ -387,7 +474,7 @@ async function lassoSelect(pts){
     }
     S.tapC=null;
     await floatLgs(chosen.map(c=>c.lg));
-    say(chosen.length>1?`AI 判断你要的是这 ${chosen.length} 个部分合起来`:'AI 判断你要的是这个',2600);
+    say(chosen.length>1?'lassoMulti':'lassoOne',2600,{n:chosen.length});
   }finally{busy.classList.remove('on')}
 }
 async function colorLasso(pts){
@@ -414,7 +501,7 @@ async function applyMask(mk){
     obI.data[j]=sd[j];obI.data[j+1]=sd[j+1];obI.data[j+2]=sd[j+2];obI.data[j+3]=A;shI.data[j+3]=A;
     if(A>127){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
   }
-  if(x1<=x0){say('没找到东西，再试一次',2000);startSelect();return}
+  if(x1<=x0){say('notFound',2000);startSelect();return}
   cBg.getContext('2d').putImageData(bgI,0,0);cOb.getContext('2d').putImageData(obI,0,0);cSh.getContext('2d').putImageData(shI,0,0);
   S.bb={x0,y0,x1,y1};
   const ox=((x0+x1)/2/W*100).toFixed(1)+'%',oy=((y0+y1)/2/H*100).toFixed(1)+'%',sy=(y1/H*100).toFixed(1)+'%';
@@ -423,7 +510,7 @@ async function applyMask(mk){
   stage.classList.add('live');applyMode();drawOverlay();showChips();
   const tok=++S.fillTok,go=()=>inpaint(known,tok);
   if(AI.inp)go();else S.needInpaint=go;
-  if(!S.tapC)say('拖动画面，从不同角度看',2400);
+  if(!S.tapC)say('drag',2400);
 }
 
 function showChips(){
@@ -445,7 +532,7 @@ function setSource(cv){
 }
 function layout(){
   const cam=CAM.on&&S.camW,W0=cam?S.camW:S.W,H0=cam?S.camH:S.H;if(!W0)return;
-  const aw=$('#wrap').clientWidth,mh=Math.max(260,Math.min(innerHeight*.6,680)),k=Math.min(aw/W0,mh/H0);
+  const wr=$('#wrap'),cs=getComputedStyle(wr),aw=wr.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),mh=Math.max(180,wr.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)),k=Math.min(aw/W0,mh/H0);
   const w=Math.round(W0*k),h=Math.round(H0*k);
   stage.style.width=w+'px';stage.style.height=h+'px';
   if(cam)return;
@@ -460,7 +547,7 @@ function startSelect(){
   cSh.getContext('2d').clearRect(0,0,S.W,S.H);cOb.getContext('2d').clearRect(0,0,S.W,S.H);
   for(const el of [scene,cBg,cSh,cOb])el.style.transform='';
   stage.classList.remove('live');applyMode();showChips();drawOverlay();
-  say(AI.emb?'点一下物体，或者把它圈出来':(AI.failed?'把想浮起来的东西圈出来':'AI 正在识别照片里的东西…'));
+  say(AI.emb?'tapOrCircle':(AI.failed?'circleIt':'aiLooking'));
 }
 function buildObjCv(){
   const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),c=document.createElement('canvas');c.width=w;c.height=h;
@@ -506,7 +593,7 @@ addEventListener('deviceorientation',e=>{
 function askOri(){
   if(ORI.asked)return;ORI.asked=true;
   try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}
-  if(matchMedia('(pointer:coarse)').matches)setTimeout(()=>{if(!ORI.seen&&!ORI.warned&&S.has){ORI.warned=true;say('这个预览页读不到手机倾斜，先用手指拖动来看',3600)}},2500);
+  if(matchMedia('(pointer:coarse)').matches)setTimeout(()=>{if(!ORI.seen&&!ORI.warned&&S.has){ORI.warned=true;say('noTilt',3600)}},2500);
 }
 stage.addEventListener('pointerdown',e=>{
   askOri();
@@ -528,7 +615,7 @@ const up=e=>{
     if(!S.drawing){S.pts=[];if(e.type==='pointerup')tapSelect(d.ix,d.iy)}
     else{S.drawing=false;
       if(S.pts.length>8&&area(S.pts)>S.W*S.H*.002){drawOverlay();lassoSelect(S.pts.slice())}
-      else{S.pts=[];drawOverlay();say('圈大一点，把整个东西围起来',1800)}}
+      else{S.pts=[];drawOverlay();say('bigger',1800)}}
   }
   S.dragging=false;
 };
@@ -563,15 +650,15 @@ function load(file){
     const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');
     cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);
     cv.getContext('2d',{willReadFrequently:true}).drawImage(im,0,0,cv.width,cv.height);
-    URL.revokeObjectURL(url);$('#note').textContent='AI 在你的手机上运行，照片不会上传。';
-    camStop();capEl.textContent='打开相机';setSource(cv);
+    URL.revokeObjectURL(url);
+    camStop();setShutter('openCam');setThumb(cv);setSource(cv);
   };
-  im.onerror=()=>{URL.revokeObjectURL(url);say('这张图片打不开，换一张试试',2500)};
+  im.onerror=()=>{URL.revokeObjectURL(url);say('badImg',2500)};
   im.src=url;
 }
 $('#fPick').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
 $('#fCam').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
-const video=$('#cam'),capEl=$('#cap');
+const video=$('#cam');
 async function camStart(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
   try{
@@ -581,7 +668,7 @@ async function camStart(){
     if(!video.videoWidth)await new Promise(r=>{video.onloadedmetadata=r;setTimeout(r,3000)});
     S.camW=video.videoWidth||1280;S.camH=video.videoHeight||960;
     CAM.on=true;stage.classList.add('camon');video.style.transform=CAM.facing==='user'?'scaleX(-1)':'';
-    layout();capEl.textContent='拍照';say('对准想拍的东西，按快门',2400);
+    layout();setShutter('shoot');say('aim',2400);
     return true;
   }catch(e){console.warn('camera',e);CAM.on=false;stage.classList.remove('camon');return false}
 }
@@ -594,7 +681,7 @@ function capture(){
   const k=Math.min(1,1200/Math.max(vw,vh)),cv=document.createElement('canvas');cv.width=Math.round(vw*k);cv.height=Math.round(vh*k);
   const c=cv.getContext('2d',{willReadFrequently:true});if(CAM.facing==='user'){c.translate(cv.width,0);c.scale(-1,1)}
   c.drawImage(video,0,0,cv.width,cv.height);
-  camStop();capEl.textContent='再拍一张';$('#note').textContent='AI 在你的手机上运行，照片不会上传。';
+  camStop();setShutter('again');setThumb(cv);
   setSource(cv);
 }
 $('#shoot').addEventListener('click',async()=>{
@@ -611,26 +698,26 @@ async function shareImg(){
     const plug=n=>NATIVE?((Cap.Plugins&&Cap.Plugins[n])||(Cap.registerPlugin&&Cap.registerPlugin(n))):null,FS=plug('Filesystem'),SH=plug('Share');
     if(FS&&SH){
       const r=await FS.writeFile({path:name,data:await blobB64(bl),directory:'CACHE'});
-      await SH.share({title:'浮图相机',files:[r.uri]});return;
+      await SH.share({title:t('name'),files:[r.uri]});return;
     }
-    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'浮图相机'});return}
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:t('name')});return}
     const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();a.remove();
-  }catch(e){if(e&&e.name!=='AbortError'){console.warn(e);say('没能保存，请长按图片保存',2600)}}
+  }catch(e){if(e&&e.name!=='AbortError'){console.warn(e);say('saveFail',2600)}}
 }
 $('#share').addEventListener('click',shareImg);
 for(const id of ['#pickL'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).querySelector('input').click()}});
 $('#redo').addEventListener('click',()=>{if(S.W)startSelect()});
 $('#auto').addEventListener('click',async()=>{
-  if(!AI.emb){say(AI.failed?'AI 无法使用':'AI 还在识别，请稍等',2000);return}
-  const m=pickMain(AI.objs)||S.mainObj;if(!m){say('AI 没找到明显的主角，试试点一下物体',2400);return}
+  if(!AI.emb){say(AI.failed?'aiNoUseShort':'aiStill',2000);return}
+  const m=pickMain(AI.objs)||S.mainObj;if(!m){say('noMain',2400);return}
   S.picked=true;S.tapC=null;busy.classList.add('on');
-  try{await floatLgs([m.lg]);say('AI 选了主角',2000)}finally{busy.classList.remove('on')}
+  try{await floatLgs([m.lg]);say('pickedShort',2000)}finally{busy.classList.remove('on')}
 });
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;save();applyMode()}));
 const lr=$('#lift');lr.value=Math.round(S.lift*100);lr.addEventListener('input',()=>{S.lift=lr.value/100;save()});
 
 function snap(){
-  if(!S.has){say('先选一个东西',1800);return}
+  if(!S.has){say('pickFirst',1800);return}
   const{W,H}=S,L=S.lift,u=W/100,inv=1/S.sc,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   c.fillStyle=getComputedStyle(stage).backgroundColor;c.fillRect(0,0,W,H);
   if(S.mode==='frame'){
@@ -648,7 +735,7 @@ function snap(){
 $('#snap').addEventListener('click',snap);
 $('#close').addEventListener('click',()=>{$('#modal').hidden=true});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
-addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;help.hidden=true}});
 addEventListener('resize',layout);
 
 function sample(){
@@ -672,6 +759,13 @@ function sample(){
   return cv;
 }
 
+
+function setThumb(cv){try{const c=document.createElement('canvas'),k=120/Math.max(cv.width,cv.height);c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);c.getContext('2d').drawImage(cv,0,0,c.width,c.height);$('#thumbImg').src=c.toDataURL('image/jpeg',.8)}catch(e){}}
+document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>{LANG=b.dataset.lang;try{localStorage.setItem('futu-lang',LANG)}catch(e){}applyLang()}));
+const help=$('#help');
+$('#helpBtn').addEventListener('click',()=>{help.hidden=false;$('#helpOk').focus()});
+$('#helpOk').addEventListener('click',()=>{help.hidden=true;try{localStorage.setItem('futu-help','1')}catch(e){}});
+help.addEventListener('click',e=>{if(e.target===help)$('#helpOk').click()});
 async function setupSW(){
   if(NATIVE||!('serviceWorker' in navigator)||!isSecureContext)return;
   try{
@@ -683,14 +777,17 @@ async function setupSW(){
     }
   }catch(e){console.warn('service worker',e)}
 }
+applyLang();
+let seen=false;try{seen=localStorage.getItem('futu-help')==='1'}catch(e){}
+if(!seen)help.hidden=false;
 setSource(sample());
 requestAnimationFrame(frame);
 setupSW().then(r=>{
   if(r==='reload')return;
   if(NATIVE||matchMedia('(display-mode: standalone)').matches||navigator.standalone)camStart();
   loadAI().then(analyze).catch(err=>{
-    AI.failed=true;console.error(err);aiSay('AI 加载失败，可用圈选','err');
-    if(S.select&&!S.has)say('把想浮起来的东西圈出来');
+    AI.failed=true;console.error(err);aiSay('aiFail','err');
+    if(S.select&&!S.has)say('circleIt');
   });
 });
 }

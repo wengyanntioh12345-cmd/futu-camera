@@ -1,7 +1,7 @@
 // 浮图相机 service worker
 // 1. Keeps the app and its AI models available offline (models are cached after the first download).
 // 2. Adds cross-origin isolation headers so the AI can use several CPU cores.
-const CACHE = 'futu-v1';
+const CACHE = 'futu-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
